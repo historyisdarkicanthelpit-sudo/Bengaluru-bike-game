@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bengaluru Bike Ride</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fb4a7;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;touch-action:none}
+canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}
+.pill{position:absolute;top:14px;background:#10221dcc;border:1px solid #ffffff35;border-radius:14px;padding:9px 13px;backdrop-filter:blur(8px);font-size:13px}
+#brand{left:12px}#speed{right:12px;text-align:right;min-width:90px}#speed strong{font-size:23px}
+#hint{position:absolute;top:66px;left:50%;transform:translateX(-50%);background:#10221dbb;border-radius:12px;padding:7px 12px;font-size:12px;white-space:nowrap}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+.cluster{display:flex;gap:10px;pointer-events:auto}.ctl{width:66px;height:66px;border-radius:20px;border:1px solid #ffffff70;background:#10221dcc;color:#fff;font-size:24px;font-weight:700;box-shadow:0 6px 18px #0004;touch-action:none}.ctl.gas{height:82px;width:76px;background:#b9d9ae;color:#173126;font-size:15px}.ctl.brake{height:68px;width:68px;font-size:13px}
+#start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:20px;background:linear-gradient(145deg,#173d38dd,#15251ddd)}
+.panel{width:min(520px,100%);padding:27px 24px;border-radius:24px;border:1px solid #ffffff35;background:#0c1d1ddd;text-align:center;box-shadow:0 20px 80px #0006}
+h1{font-size:clamp(29px,8vw,44px);line-height:1.05;margin:0 0 12px}p{color:#d4e5dc;line-height:1.5;font-size:14px}
+button#go{border:0;border-radius:99px;padding:14px 28px;background:#c5dfb9;color:#193328;font-weight:800;font-size:16px;margin-top:8px}
+#toast{position:absolute;bottom:118px;left:50%;transform:translateX(-50%);background:#10221dcc;padding:8px 13px;border-radius:12px;font-size:12px;opacity:0;transition:opacity .4s}
+@media(min-width:850px){#controls{padding:0 35px 22px}.ctl{width:74px;height:74px}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="brand" class="pill"><b>BENGALURU BIKE RIDE</b><br><span style="opacity:.75">Cruise at your own pace</span></div>
+ <div id="speed" class="pill"><strong id="speedNum">0</strong><br>km/h</div>
+ <div id="hint">Tilt / drag to steer · Hold THROTTLE to ride</div>
+ <div id="toast">Easy does it. Enjoy the ride.</div>
+</div>
+<div id="controls">
+ <div class="cluster"><button class="ctl" id="left">←</button><button class="ctl" id="right">→</button></div>
+ <div class="cluster"><button class="ctl brake" id="brake">BRAKE</button><button class="ctl gas" id="gas">THROTTLE</button></div>
+</div>
+<div id="start"><div class="panel">
+ <h1>Bengaluru<br>Bike Ride</h1>
+ <p>Take a relaxed first-person ride through a stylised Bengaluru-inspired city. Cruise past tree-lined streets, neighbourhood buildings and warm evening light. No races, traffic pressure or missions.</p>
+ <p><b>Mobile:</b> Hold THROTTLE to move, use ← and → to steer, and BRAKE to slow down.</p>
+ <button id="go">Start riding</button>
+</div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xa9c7c0);scene.fog=new THREE.Fog(0xa9c7c0,45,190);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,350);
+camera.position.set(0,3.1,7.5);camera.lookAt(0,1,-10);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf5ed,0x647466,2.1));const sun=new THREE.DirectionalLight(0xffe1b5,2.3);sun.position.set(-30,55,25);scene.add(sun);
+const mat=(c,r=1)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const roadMat=mat(0x454b49),lineMat=mat(0xe8d9a8),grassMat=mat(0x718b69),sideMat=mat(0xb4a995),wheelMat=mat(0x202321),bikeMat=mat(0x315e55,.55),metal=mat(0xadb7b1,.4);
+function mesh(geo,material,x,y,z,parent=scene){const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m}
+mesh(new THREE.PlaneGeometry(240,300),grassMat,0,-.16,-90).rotation.x=-Math.PI/2;
+mesh(new THREE.PlaneGeometry(13,300),roadMat,0,-.08,-90).rotation.x=-Math.PI/2;
+for(let x of [-6.6,6.6])mesh(new THREE.BoxGeometry(.25,.12,300),sideMat,x,-.02,-90);
+for(let z=-235;z<30;z+=9){mesh(new THREE.BoxGeometry(.13,.015,4.3),lineMat,0,-.005,z)}
+// Distant neighbourhood blocks, storefront-like facades and roadside trees.
+const buildings=new THREE.Group();scene.add(buildings);
+const buildingColors=[0xc9bba5,0xd5c9b5,0xb7c8b8,0xc2b4a5,0xd6c7ae,0x9fb5aa];
+function makeBuilding(x,z,w,h,d,c){const g=new THREE.Group();mesh(new THREE.BoxGeometry(w,h,d),mat(c),0,h/2,0,g);mesh(new THREE.BoxGeometry(w*1.04,.28,d*1.04),mat(0x8d8170),0,h+.12,0,g);
+ for(let yy=1.2;yy<h-0.4;yy+=1.55)for(let xx=-w/2+0.7;xx<w/2-.3;xx+=1.35){mesh(new THREE.BoxGeometry(.55,.72,.04),mat(0x637e80,.4),xx,yy,d/2+.025,g)}
+ g.position.set(x,0,z);buildings.add(g)}
+function tree(x,z,s=1){const g=new THREE.Group();mesh(new THREE.CylinderGeometry(.12*s,.18*s,1.9*s,7),mat(0x76543b),0,.95*s,0,g);mesh(new THREE.IcosahedronGeometry(1.05*s,1),mat([0x5c8067,0x6e916f,0x78946f][Math.floor(Math.random()*3)]),0,2.25*s,0,g);g.position.set(x,0,z);scene.add(g)}
+for(let z=-225;z<15;z+=19){for(let side of [-1,1]){const x=side*(11+Math.random()*7);makeBuilding(x,z+Math.random()*7,5+Math.random()*4,5+Math.random()*12,5+Math.random()*3,buildingColors[Math.floor(Math.random()*buildingColors.length)]);tree(side*(8.2+Math.random()),z-5,.8+Math.random()*.45)}}
+// A few signboards evoke a Bengaluru high street.
+function sign(text,x,z,color){const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#173e37';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f2e8cc';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText(text,256,82);const tex=new THREE.CanvasTexture(c);const board=mesh(new THREE.PlaneGeometry(5,1.25),new THREE.MeshBasicMaterial({map:tex}),x,4,z);board.rotation.y=x<0?Math.PI/2:-Math.PI/2}
+sign('BENGALURU  •  CITY ROAD',-9,-38);sign('FILTER COFFEE',9,-95);
+ // First-person bike cockpit and handlebar.
+const bike=new THREE.Group();camera.add(bike);scene.add(camera);
+mesh(new THREE.CylinderGeometry(.045,.045,1.55,12),metal,0,-.38,-1.05,bike).rotation.z=Math.PI/2;
+mesh(new THREE.CylinderGeometry(.055,.055,.28,12),wheelMat,-.73,-.38,-1.05,bike).rotation.z=Math.PI/2;
+mesh(new THREE.CylinderGeometry(.055,.055,.28,12),wheelMat,.73,-.38,-1.05,bike).rotation.z=Math.PI/2;
+mesh(new THREE.BoxGeometry(.42,.12,.38),bikeMat,0,-.66,-.85,bike);
+mesh(new THREE.BoxGeometry(.28,.1,.3),mat(0x252b29),0,-.55,-.82,bike);
+for(let x of [-.79,.79])mesh(new THREE.CylinderGeometry(.075,.075,.42,12),wheelMat,x,-.38,-1.05,bike).rotation.z=Math.PI/2;
+const head=mesh(new THREE.SphereGeometry(.12,16,12),mat(0xf5dba0,.4),0,-.39,-1.12,bike);head.scale.set(1,.6,.7);
+let steer=0,speed=0,distance=0,started=false;
+const state={left:false,right:false,gas:false,brake:false};
+function bind(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();state[key]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>state[key]=false))}
+bind('left','left');bind('right','right');bind('gas','gas');bind('brake','brake');
+let dragX=null;addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.clientY<innerHeight*.65)dragX=e.clientX});addEventListener('pointermove',e=>{if(dragX!==null){const dx=e.clientX-dragX;steer=THREE.MathUtils.clamp(dx/100,-1,1);dragX=e.clientX}});addEventListener('pointerup',()=>{dragX=null});
+document.getElementById('go').onclick=()=>{started=true;document.getElementById('start').style.display='none'};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')state.left=true;if(e.key==='ArrowRight'||e.key==='d')state.right=true;if(e.key==='ArrowUp'||e.key==='w')state.gas=true;if(e.key==='ArrowDown'||e.key==='s')state.brake=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')state.left=false;if(e.key==='ArrowRight'||e.key==='d')state.right=false;if(e.key==='ArrowUp'||e.key==='w')state.gas=false;if(e.key==='ArrowDown'||e.key==='s')state.brake=false});
+const clock=new THREE.Clock();let roadOffset=0;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ if(started){const target=(state.right?1:0)-(state.left?1:0);steer=THREE.MathUtils.lerp(steer,target,dt*5);if(state.gas)speed=Math.min(34,speed+dt*13);else speed=Math.max(0,speed-dt*3.3);if(state.brake)speed=Math.max(0,speed-dt*24);
+ distance+=speed*dt*.17;camera.position.x=THREE.MathUtils.clamp(camera.position.x+steer*dt*(1.2+speed*.13),-4.7,4.7);camera.position.y=3.1+Math.sin(performance.now()*.006)*.025;camera.rotation.z=THREE.MathUtils.lerp(camera.rotation.z,-steer*.055,dt*3);camera.rotation.y=THREE.MathUtils.lerp(camera.rotation.y,-steer*.11,dt*2);
+ roadOffset=(roadOffset+speed*dt*.5)%9;scene.children.forEach(o=>{if(o.userData.roadMark)o.position.z=((o.userData.baseZ+roadOffset+240)%270)-240});
+ }
+ document.getElementById('speedNum').textContent=Math.round(speed*2.1);
+ renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
